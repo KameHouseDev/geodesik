@@ -23,6 +23,11 @@ import sauna5 from '../assets/images/sauna_5.WebP';
 import tinaja6 from '../assets/images/tinaja_6.WebP';
 import tinaMatanza from '../assets/images/tina_matanza.jpg';
 import tinaMaiten from '../assets/images/tina_maiten.jpg';
+import { miniatura } from '../lib/miniaturas';
+
+// Ancho de cada tarjeta según la grilla (1, 2 o 3 columnas dentro de max-w-7xl).
+const SIZES_TARJETA =
+  '(min-width: 1280px) 389px, (min-width: 1024px) calc((100vw - 112px) / 3), (min-width: 768px) calc((100vw - 72px) / 2), calc(100vw - 32px)';
 
 const Galeria = () => {
   const [filter, setFilter] = useState('all');
@@ -30,28 +35,28 @@ const Galeria = () => {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
 
   const images = [
-    { src: proyecto1, category: 'proyecto', title: 'Proyecto 1' },
-    { src: proyecto2, category: 'proyecto', title: 'Proyecto 2' },
-    { src: proyecto3, category: 'proyecto', title: 'Proyecto 3' },
-    { src: proyecto4, category: 'proyecto', title: 'Proyecto 4' },
-    { src: proyecto5, category: 'proyecto', title: 'Proyecto 5' },
-    { src: proyecto6, category: 'proyecto', title: 'Proyecto 6' },
-    { src: proyecto7, category: 'proyecto', title: 'Proyecto 7' },
-    { src: proyecto8, category: 'proyecto', title: 'Proyecto 8' },
-    { src: proyecto9, category: 'proyecto', title: 'Proyecto 9' },
-    { src: proyecto10, category: 'proyecto', title: 'Proyecto 10' },
-    { src: proyecto11, category: 'proyecto', title: 'Proyecto 11' },
-    { src: proyecto12, category: 'proyecto', title: 'Proyecto 12' },
-    { src: proyecto13, category: 'proyecto', title: 'Proyecto 13' },
-    { src: proyecto14, category: 'proyecto', title: 'Proyecto 14' },
-    { src: sauna1, category: 'sauna', title: 'Sauna Finlandés' },
-    { src: sauna2, category: 'sauna', title: 'Sauna Premium' },
-    { src: sauna3, category: 'sauna', title: 'Sauna Artesanal' },
-    { src: sauna4, category: 'sauna', title: 'Sauna Exterior' },
-    { src: sauna5, category: 'sauna', title: 'Sauna Tradicional' },
-    { src: tinaja6, category: 'tinaja', title: 'Tinaja de Madera' },
-    { src: tinaMatanza, category: 'tinaja', title: 'Tina Matanza' },
-    { src: tinaMaiten, category: 'tinaja', title: 'Tina Maitén' },
+    { src: proyecto1, thumb: miniatura('proyecto_1'), category: 'proyecto', title: 'Proyecto 1' },
+    { src: proyecto2, thumb: miniatura('proyecto_2'), category: 'proyecto', title: 'Proyecto 2' },
+    { src: proyecto3, thumb: miniatura('proyecto_3'), category: 'proyecto', title: 'Proyecto 3' },
+    { src: proyecto4, thumb: miniatura('proyecto_4'), category: 'proyecto', title: 'Proyecto 4' },
+    { src: proyecto5, thumb: miniatura('proyecto_5'), category: 'proyecto', title: 'Proyecto 5' },
+    { src: proyecto6, thumb: miniatura('proyecto_6'), category: 'proyecto', title: 'Proyecto 6' },
+    { src: proyecto7, thumb: miniatura('proyecto_7'), category: 'proyecto', title: 'Proyecto 7' },
+    { src: proyecto8, thumb: miniatura('proyecto_8'), category: 'proyecto', title: 'Proyecto 8' },
+    { src: proyecto9, thumb: miniatura('proyecto_9'), category: 'proyecto', title: 'Proyecto 9' },
+    { src: proyecto10, thumb: miniatura('proyecto_10'), category: 'proyecto', title: 'Proyecto 10' },
+    { src: proyecto11, thumb: miniatura('proyecto_11'), category: 'proyecto', title: 'Proyecto 11' },
+    { src: proyecto12, thumb: miniatura('proyecto_12'), category: 'proyecto', title: 'Proyecto 12' },
+    { src: proyecto13, thumb: miniatura('proyecto_13'), category: 'proyecto', title: 'Proyecto 13' },
+    { src: proyecto14, thumb: miniatura('proyecto_14'), category: 'proyecto', title: 'Proyecto 14' },
+    { src: sauna1, thumb: miniatura('sauna_1'), category: 'sauna', title: 'Sauna Finlandés' },
+    { src: sauna2, thumb: miniatura('sauna_2'), category: 'sauna', title: 'Sauna Premium' },
+    { src: sauna3, thumb: miniatura('sauna_3'), category: 'sauna', title: 'Sauna Artesanal' },
+    { src: sauna4, thumb: miniatura('sauna_4'), category: 'sauna', title: 'Sauna Exterior' },
+    { src: sauna5, thumb: miniatura('sauna_5'), category: 'sauna', title: 'Sauna Tradicional' },
+    { src: tinaja6, thumb: miniatura('tinaja_6'), category: 'tinaja', title: 'Tinaja de Madera' },
+    { src: tinaMatanza, thumb: miniatura('tina_matanza'), category: 'tinaja', title: 'Tina Matanza' },
+    { src: tinaMaiten, thumb: miniatura('tina_maiten'), category: 'tinaja', title: 'Tina Maitén' },
   ];
 
   const filteredImages = filter === 'all' ? images : images.filter(image => image.category === filter);
@@ -150,7 +155,8 @@ const Galeria = () => {
               className="relative h-80 rounded-2xl overflow-hidden group cursor-pointer border-2 border-gold/30 hover:border-gold transition-all duration-300 shadow-xl hover:shadow-2xl hover:shadow-gold/50"
             >
               <img
-                src={image.src}
+                {...image.thumb}
+                sizes={SIZES_TARJETA}
                 alt={image.title}
                 loading="lazy"
                 decoding="async"
