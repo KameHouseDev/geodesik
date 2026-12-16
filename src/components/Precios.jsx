@@ -1,18 +1,17 @@
 import React from 'react';
 import { FaWhatsapp } from 'react-icons/fa';
-import tinaMaiten from '../assets/images/tina_maiten.jpg';
-import tinaMatanza from '../assets/images/tina_matanza.jpg';
-import tinaja6 from '../assets/images/tinaja_6.WebP';
-import sauna1 from '../assets/images/sauna_1.WebP';
-import sauna3 from '../assets/images/sauna_3.WebP';
-import sauna5 from '../assets/images/sauna_5.WebP';
+import { miniatura } from '../lib/miniaturas';
 import { trackWhatsAppClick } from '../lib/tracking';
+
+// Ancho de cada tarjeta según la grilla (1, 2 o 3 columnas dentro de max-w-7xl).
+const SIZES_TARJETA =
+  '(min-width: 1280px) 384px, (min-width: 1024px) calc((100vw - 128px) / 3), (min-width: 768px) calc((100vw - 80px) / 2), calc(100vw - 32px)';
 
 const Precios = () => {
   const productos = [
     {
       id: 1,
-      imagen: tinaMaiten,
+      imagen: miniatura('tina_maiten'),
       titulo: 'Tina para Terraza',
       capacidad: '2 personas',
       madera: 'Pino Insigne / Roble',
@@ -23,7 +22,7 @@ const Precios = () => {
     },
     {
       id: 2,
-      imagen: tinaMatanza,
+      imagen: miniatura('tina_matanza'),
       titulo: 'Tina 4 Personas',
       capacidad: '4 personas',
       madera: 'Pino Insigne',
@@ -34,7 +33,7 @@ const Precios = () => {
     },
     {
       id: 3,
-      imagen: tinaja6,
+      imagen: miniatura('tinaja_6'),
       titulo: 'Tina 6 Personas',
       capacidad: '6 personas',
       madera: 'Pino Insigne',
@@ -45,7 +44,7 @@ const Precios = () => {
     },
     {
       id: 4,
-      imagen: sauna1,
+      imagen: miniatura('sauna_1'),
       titulo: 'Sauna 1.80 x 1.06 m.',
       capacidad: '2 personas',
       madera: 'Pino Insigne',
@@ -56,7 +55,7 @@ const Precios = () => {
     },
     {
       id: 5,
-      imagen: sauna3,
+      imagen: miniatura('sauna_3'),
       titulo: 'Sauna 1.80 x 1.60 m.',
       capacidad: '4 personas',
       madera: 'Pino Insigne',
@@ -67,7 +66,7 @@ const Precios = () => {
     },
     {
       id: 6,
-      imagen: sauna5,
+      imagen: miniatura('sauna_5'),
       titulo: 'Sauna 1.90 x 2.0 m.',
       capacidad: '6 personas',
       madera: 'Pino Insigne',
@@ -133,7 +132,8 @@ const Precios = () => {
               {/* Imagen del producto */}
               <div className={`relative h-64 overflow-hidden ${producto.popular ? 'mt-7' : ''}`}>
                 <img
-                  src={producto.imagen}
+                  {...producto.imagen}
+                  sizes={SIZES_TARJETA}
                   alt={producto.titulo}
                   loading="lazy"
                   decoding="async"

@@ -1,22 +1,20 @@
 import { useState } from 'react'
 import { FaWhatsapp, FaTools, FaCheck, FaFire, FaBolt, FaLeaf } from 'react-icons/fa'
-import tinaMaiten from '../assets/images/tina_maiten.jpg'
-import tinaMatanza from '../assets/images/tina_matanza.jpg'
-import tinaja6 from '../assets/images/tinaja_6.WebP'
-import sauna1 from '../assets/images/sauna_1.WebP'
-import sauna3 from '../assets/images/sauna_3.WebP'
-import sauna5 from '../assets/images/sauna_5.WebP'
+import { miniatura } from '../lib/miniaturas'
 import { trackWhatsAppClick } from '../lib/tracking'
 
 const imagenesPorSeleccion = {
-  tina: { '2p': tinaMaiten, '4p': tinaMatanza, '6p': tinaja6 },
-  sauna: { '2p': sauna1, '4p': sauna3, '6p': sauna5 },
+  tina: { '2p': miniatura('tina_maiten'), '4p': miniatura('tina_matanza'), '6p': miniatura('tinaja_6') },
+  sauna: { '2p': miniatura('sauna_1'), '4p': miniatura('sauna_3'), '6p': miniatura('sauna_5') },
 }
 
 const imagenDefault = {
-  tina: tinaMaiten,
-  sauna: sauna1,
+  tina: imagenesPorSeleccion.tina['2p'],
+  sauna: imagenesPorSeleccion.sauna['2p'],
 }
+
+// La imagen ocupa todo el ancho en móvil y la columna fija de la derecha desde lg.
+const SIZES_PREVIEW = '(min-width: 1280px) 384px, (min-width: 1024px) 320px, calc(100vw - 32px)'
 
 const opciones = {
   tipo: [
@@ -325,8 +323,9 @@ const Configurador = () => {
               <div className="relative h-52 bg-slate-800 overflow-hidden">
                 {imagenActual ? (
                   <img
-                    key={imagenActual}
-                    src={imagenActual}
+                    key={imagenActual.src}
+                    {...imagenActual}
+                    sizes={SIZES_PREVIEW}
                     alt="Preview producto"
                     loading="lazy"
                     decoding="async"
