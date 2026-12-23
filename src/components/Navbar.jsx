@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { FaBars, FaTimes } from 'react-icons/fa'
-// Import the logo image
-import logo from '../assets/images/logo.png'
+// Logo en versiones livianas (el original es de 1024 px y aquí se ve a 64)
+import { miniatura } from '../lib/miniaturas'
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false)
@@ -41,7 +41,8 @@ const Navbar = () => {
               {/* Contenedor del logo */}
               <div className="relative w-[85px] h-[85px] rounded-xl bg-white/10 backdrop-blur-sm shadow-2xl shadow-gold/20 flex items-center justify-center border-2 border-gold hover:scale-105 transition-transform duration-500">
                 <img 
-                  src={logo} 
+                  {...miniatura('logo')} 
+                  sizes="64px"
                   alt="Geodesik Logo" 
                   className="h-16 w-auto drop-shadow-2xl rounded-2xl" 
                 />
