@@ -1,5 +1,10 @@
-import proyectoImage from '../assets/images/proyecto_14.WebP';
-import tinaMatanzaImage from '../assets/images/tina_matanza.jpg';
+import { miniatura, miniaturaChica } from '../lib/miniaturas';
+
+// Pixel transparente para el <img> de las fotos que solo se ven en escritorio:
+// con <source media> el celular no descarga la foto real.
+const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const FOTO_IZQUIERDA = miniatura('proyecto_14.hero');
+const FOTO_DERECHA = miniatura('tina_matanza');
 
 const Hero = () => {
   // Elementos decorativos X en el lado izquierdo
@@ -25,11 +30,14 @@ const Hero = () => {
 
   return (
     <section id="inicio" className="relative h-screen flex items-center justify-center overflow-hidden bg-gradient-to-br from-slate-800 via-slate-700 to-slate-800">
-      {/* Imagen de fondo para mobile */}
+      {/* Imagen de fondo para mobile. Va al 40 % de opacidad bajo un degradado,
+          así que la resolución no se nota: se usa la variante más chica, y con
+          prioridad alta porque es lo primero que se pinta en el celular. */}
       <div className="absolute inset-0 md:hidden z-0">
         <img 
-          src={proyectoImage} 
+          src={miniaturaChica('proyecto_14.hero')} 
           alt="Proyecto Geodesik"
+          fetchpriority="high"
           className="w-full h-full object-cover opacity-40"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-slate-800/80 via-slate-800/60 to-slate-800/80"></div>
@@ -39,11 +47,15 @@ const Hero = () => {
       <div className="hidden md:block absolute left-0 top-1/2 -translate-y-1/2 w-[35%] h-[70vh] opacity-95 z-10">
         <div className="relative w-full h-full">
           <div className="absolute inset-y-0 right-0 w-1/3 bg-gradient-to-l from-slate-800 to-transparent z-10"></div>
-          <img 
-            src={proyectoImage} 
-            alt="Proyecto 14"
-            className="w-full h-full object-cover rounded-r-3xl shadow-2xl"
-          />
+          <picture>
+            {/* Caja de 35vw de ancho; la foto es vertical y la llena a lo ancho. */}
+            <source media="(min-width: 768px)" srcSet={FOTO_IZQUIERDA.srcSet} sizes="35vw" />
+            <img 
+              src={PIXEL} 
+              alt="Proyecto 14"
+              className="w-full h-full object-cover rounded-r-3xl shadow-2xl"
+            />
+          </picture>
         </div>
       </div>
 
@@ -51,11 +63,16 @@ const Hero = () => {
       <div className="hidden md:block absolute right-0 top-1/2 -translate-y-1/2 w-[35%] h-[70vh] opacity-95 z-10">
         <div className="relative w-full h-full">
           <div className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-slate-800 to-transparent z-10"></div>
-          <img 
-            src={tinaMatanzaImage} 
-            alt="Tina Matanza"
-            className="w-full h-full object-cover rounded-l-3xl shadow-2xl"
-          />
+          <picture>
+            {/* La foto es casi cuadrada: llena el alto de la caja (70vh) y se
+                muestra con un ancho de 70vh × 0,91 ≈ 64vh. */}
+            <source media="(min-width: 768px)" srcSet={FOTO_DERECHA.srcSet} sizes="64vh" />
+            <img 
+              src={PIXEL} 
+              alt="Tina Matanza"
+              className="w-full h-full object-cover rounded-l-3xl shadow-2xl"
+            />
+          </picture>
         </div>
       </div>
 

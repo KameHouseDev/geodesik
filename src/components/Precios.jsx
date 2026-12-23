@@ -167,7 +167,7 @@ const Precios = () => {
                     Desde: <span className="text-gold">{producto.precio}</span>
                   </p>
                   <p className="text-green-400 text-xs font-medium mb-4 flex items-center gap-1">
-                    <span>�</span> Cuotas disponibles vía MercadoLibre
+                    <span>💳</span> Cuotas disponibles vía MercadoLibre
                   </p>
 
                   <button

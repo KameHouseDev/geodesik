@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FaBuilding } from 'react-icons/fa'
-import logo from '../assets/images/logo.png'
+import { miniatura } from '../lib/miniaturas'
 
 const Nosotros = () => {
   const [isVisible, setIsVisible] = useState(false)
@@ -111,7 +111,7 @@ const Nosotros = () => {
             
             {/* Contenedor del logo */}
             <div className="relative h-[400px] w-[400px] rounded-2xl bg-white/10 backdrop-blur-sm shadow-2xl shadow-gold/20 flex items-center justify-center border-2 border-gold hover:scale-105 transition-transform duration-500">
-              <img src={logo} alt="Geodesik Logo" className="h-3/4 w-auto drop-shadow-2xl rounded-3xl" />
+              <img {...miniatura('logo')} sizes="300px" loading="lazy" decoding="async" alt="Geodesik Logo" className="h-3/4 w-auto drop-shadow-2xl rounded-3xl" />
             </div>
           </div>
         </div>

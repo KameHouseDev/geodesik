@@ -1,16 +1,15 @@
-// Genera las miniaturas que usan las tarjetas (galería, precios, configurador).
+// Genera las versiones livianas de las imágenes del sitio.
 //
-// Las tarjetas muestran las fotos recortadas con object-cover en cajas de unos
-// 400×320 px, pero las fotos llegan a 1600×2841 y pesan hasta 700 KB. Como se
-// cargan con loading="lazy", cada una se descarga recién al hacer scroll, y por
-// eso la página se sentía lenta al bajar.
+// Las fotos originales llegan a 1600×2841 y pesan hasta 700 KB, pero en la
+// página se muestran en cajas mucho más chicas: tarjetas de ~400×320, el hero
+// y el logo a 64 px. Bajarlas completas hacía lenta la carga en celular.
 //
 // Por cada imagen de src/assets/images escribe en src/assets/images/thumbs/
-//   <nombre>.<ancho>w.webp
+//   <nombre>[sufijo].<ancho>w.webp
 // con el ancho real en el nombre, para que src/lib/miniaturas.js arme el srcset.
-// La foto original no se toca: el lightbox de la galería la sigue usando.
+// Las originales no se tocan: el lightbox de la galería las sigue usando.
 //
-// Uso:  node scripts/make-thumbs.mjs
+// Uso:  npm run thumbs
 // Hay que volver a correrlo al agregar o cambiar una foto, y commitear thumbs/.
 
 import sharp from 'sharp';
@@ -22,57 +21,63 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const SRC = join(__dirname, '..', 'src/assets/images');
 const OUT = join(SRC, 'thumbs');
 
-// Lado corto mínimo de cada variante. 480 cubre una tarjeta en pantalla normal;
-// 960 cubre pantallas retina y celulares (tarjeta de ~360 px a densidad 3).
-const LADOS = [480, 960];
-const CALIDAD = 72;
-// Ninguna tarjeta es más alta que ancha × 1,25, así que de una foto vertical
-// solo se ve la franja central. Se recorta a 4:5 desde el centro, igual que
-// object-cover, para no bajar píxeles que nunca se muestran.
-const ASPECTO_MINIMO = 0.8;
-const OMITIR = new Set(['logo.png']);
+// Tarjetas (galería, precios, configurador). 480 de lado corto cubre una
+// tarjeta en pantalla normal; 960, pantallas retina y celulares. Ninguna
+// tarjeta es más alta que ancha × 1,25, así que de una foto vertical solo se
+// ve la franja central: se recorta a 4:5 desde el centro, igual que object-cover.
+const TARJETA = { lados: [480, 960], aspectoMinimo: 0.8 };
 
+// Imágenes que se muestran de otra forma. Si una imagen no está acá, va con TARJETA.
+const ESPECIALES = {
+  // Hero: fondo a pantalla completa en celular y foto lateral en escritorio.
+  // Esas cajas son más altas que una tarjeta, así que va sin recorte (.hero).
+  // (tina_matanza también sale en el hero, pero es casi cuadrada: el recorte
+  // 4:5 no la toca y le sirven las variantes de tarjeta.)
+  'proyecto_14.WebP': [TARJETA, { sufijo: '.hero', lados: [480, 960] }],
+  // Logo: 64 px en el navbar (192 cubre densidad 3) y 300 px en Nosotros.
+  // Lleva texto, así que con más calidad. Sin variante menor: bajo 4 KB Vite
+  // la incrusta en el HTML como base64.
+  'logo.png': [{ lados: [192, 640], calidad: 90 }],
+};
+
+const CALIDAD = 72;
 const kb = (bytes) => `${Math.round(bytes / 1024)} KB`;
 
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 
-let antes = 0;
-let despues = 0;
-
 for (const archivo of (await readdir(SRC)).sort()) {
-  if (!/\.(jpe?g|webp|png)$/i.test(archivo) || OMITIR.has(archivo)) continue;
+  if (!/\.(jpe?g|webp|png)$/i.test(archivo)) continue;
 
   const nombre = archivo.replace(/\.[^.]+$/, '');
   const entrada = await readFile(join(SRC, archivo));
   const meta = await sharp(entrada).metadata();
-
   // Orientación EXIF 5–8 = foto girada 90°: ancho y alto vienen invertidos.
   const girada = (meta.orientation ?? 1) >= 5;
-  const ancho = girada ? meta.height : meta.width;
-  const alto = Math.min(girada ? meta.width : meta.height, Math.round(ancho / ASPECTO_MINIMO));
-  const aspecto = ancho / alto;
-  const ladoCorto = Math.min(ancho, alto);
-
-  // Sin agrandar: si la foto es más chica que una variante, va a su tamaño.
-  const lados = [...new Set(LADOS.map((lado) => Math.min(lado, ladoCorto)))];
+  const anchoOriginal = girada ? meta.height : meta.width;
+  const altoOriginal = girada ? meta.width : meta.height;
 
   const generadas = [];
-  for (const lado of lados) {
-    const w = aspecto >= 1 ? Math.round(lado * aspecto) : lado;
-    const h = aspecto >= 1 ? lado : Math.round(lado / aspecto);
-    const salida = await sharp(entrada)
-      .rotate()
-      .resize({ width: w, height: h, fit: 'cover', position: 'centre' })
-      .webp({ quality: CALIDAD, effort: 6 })
-      .toBuffer();
-    await writeFile(join(OUT, `${nombre}.${w}w.webp`), salida);
-    generadas.push(`${w}×${h} ${kb(salida.length)}`);
-    if (lado === lados[lados.length - 1]) despues += salida.length;
+  for (const { sufijo = '', lados: LADOS, aspectoMinimo = 0, calidad = CALIDAD } of ESPECIALES[archivo] ?? [TARJETA]) {
+    const ancho = anchoOriginal;
+    const alto = aspectoMinimo ? Math.min(altoOriginal, Math.round(ancho / aspectoMinimo)) : altoOriginal;
+    const aspecto = ancho / alto;
+    const ladoCorto = Math.min(ancho, alto);
+    // Sin agrandar: si la foto es más chica que una variante, va a su tamaño.
+    const lados = [...new Set(LADOS.map((lado) => Math.min(lado, ladoCorto)))];
+
+    for (const lado of lados) {
+      const w = aspecto >= 1 ? Math.round(lado * aspecto) : lado;
+      const h = aspecto >= 1 ? lado : Math.round(lado / aspecto);
+      const salida = await sharp(entrada)
+        .rotate()
+        .resize({ width: w, height: h, fit: 'cover', position: 'centre' })
+        .webp({ quality: calidad, effort: 6 })
+        .toBuffer();
+      await writeFile(join(OUT, `${nombre}${sufijo}.${w}w.webp`), salida);
+      generadas.push(`${sufijo}${w}×${h} ${kb(salida.length)}`);
+    }
   }
 
-  antes += entrada.length;
   console.log(`  ${archivo.padEnd(20)} ${kb(entrada.length).padStart(7)} → ${generadas.join(', ')}`);
 }
-
-console.log(`\nVariante grande en total: ${kb(antes)} → ${kb(despues)}`);
