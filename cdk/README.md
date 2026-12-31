@@ -46,7 +46,7 @@ npm run deploy
 
 Esto desplegará:
 - ✅ `GeodesikSesStack` - Configuración de SES
-- ✅ `GeodesikIamStack` - Usuario IAM con credenciales
+- ✅ `GeodesikIamStack` - Usuario IAM y su política (sin access key)
 
 ### 4. Copiar los Outputs
 
@@ -54,14 +54,24 @@ Después del deployment, verás outputs importantes:
 
 ```
 Outputs:
-GeodesikIamStack.AccessKeyId = AKIAIOSFODNN7EXAMPLE
-GeodesikIamStack.SecretAccessKey = wJalrXUtnFEMI/K7MDENG/bPxRfiCY...
 GeodesikIamStack.FromEmail = ventas@geodesik.cl
 GeodesikIamStack.ToEmail = ventas@geodesik.cl
 GeodesikSesStack.DkimTokens = token1,token2,token3
 ```
 
-⚠️ **COPIA EL `SecretAccessKey` INMEDIATAMENTE** - No podrás verlo después.
+### 5. Crear la access key del usuario
+
+El stack no crea la access key a propósito: CloudFormation dejaría la llave secreta
+como output, legible para cualquiera con acceso de lectura a la cuenta. Créala a mano
+y pásala directo a GitHub Secrets, sin guardarla en ningún archivo:
+
+```bash
+aws iam create-access-key --user-name geodesik-ses-user
+```
+
+Para rotarla: crea la nueva, actualiza los dos secretos de GitHub, vuelve a desplegar
+el sitio, comprueba que el formulario envía y recién entonces borra la anterior con
+`aws iam delete-access-key`.
 
 ## 🔐 Configurar GitHub Secrets
 
@@ -70,12 +80,17 @@ GeodesikSesStack.DkimTokens = token1,token2,token3
 
 | Secret Name | Valor del Output |
 |-------------|------------------|
-| `AWS_ACCESS_KEY_ID` | `GeodesikIamStack.AccessKeyId` |
-| `AWS_SECRET_ACCESS_KEY` | `GeodesikIamStack.SecretAccessKey` |
+| `AWS_ACCESS_KEY_ID` | `AccessKeyId` de `create-access-key` |
+| `AWS_SECRET_ACCESS_KEY` | `SecretAccessKey` de `create-access-key` |
 | `SES_FROM_EMAIL` | `GeodesikIamStack.FromEmail` |
 | `SES_TO_EMAIL` | `GeodesikIamStack.ToEmail` |
 
 Los secretos `LIGHTSAIL_SSH_KEY` y `LIGHTSAIL_IP` ya deberían existir.
+
+`LIGHTSAIL_HOST_KEYS` lleva las llaves públicas del servidor, una por línea en formato
+`algoritmo llave`, para que el deploy verifique que se conecta al servidor correcto.
+Salen de `aws lightsail get-instance-access-details --instance-name Geodesik --protocol ssh`
+(campo `hostKeys`). Si la instancia se recrea, hay que actualizarlo.
 
 ## 📧 Verificar Email en SES
 
