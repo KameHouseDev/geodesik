@@ -63,13 +63,36 @@ const verifyRecaptchaToken = (token) => {
   });
 };
 
+// reCAPTCHA v3 da a cada envío un puntaje de 0 (bot) a 1 (persona). El umbral es
+// bajo a propósito: perder a un cliente real cuesta más que dejar pasar un bot, y la
+// trampa `website` ya atrapa la mayoría de ellos.
+const RECAPTCHA_MIN_SCORE = Number(process.env.RECAPTCHA_MIN_SCORE) || 0.3;
+const RECAPTCHA_ACTION = 'contacto';
+
+// Lo que escribe el visitante va dentro del HTML del correo: hay que escaparlo para
+// que no pueda meter enlaces o formato que parezcan nuestros.
+const escapeHtml = (value) =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+// Largo máximo de cada campo. El formulario no los acerca; solo frenan abusos.
+const MAX_LARGO = { nombre: 100, email: 254, telefono: 30, interes: 60, mensaje: 5000 };
+
+// nginx es el único proxy delante del backend. Sin esto, Express ve todas las
+// visitas como 127.0.0.1 y el límite de envíos se vuelve uno solo para todo el sitio.
+app.set('trust proxy', 1);
+
 // Middlewares de seguridad
 app.use(helmet());
 app.use(cors({
   origin: process.env.CORS_ORIGIN || 'https://geodesik.cl',
   methods: ['POST'],
 }));
-app.use(express.json());
+app.use(express.json({ limit: '20kb' }));
 
 // Rate limiting - máximo 5 solicitudes por 15 minutos por IP
 const limiter = rateLimit({
@@ -104,8 +127,12 @@ app.post('/api/contact', async (req, res) => {
   }
 
   try {
-    const verification = await verifyRecaptchaToken(captchaToken);
-    if (!verification.success) {
+    const verification = await verifyRecaptchaToken(String(captchaToken));
+    const scoreOk = typeof verification.score === 'number' && verification.score >= RECAPTCHA_MIN_SCORE;
+    if (!verification.success || verification.action !== RECAPTCHA_ACTION || !scoreOk) {
+      if (verification.success) {
+        console.warn(`reCAPTCHA rechazado: score=${verification.score} action=${verification.action}`);
+      }
       return res.status(400).json({
         success: false,
         message: 'Captcha inválido. Por favor intenta nuevamente.',
@@ -135,6 +162,17 @@ app.post('/api/contact', async (req, res) => {
     });
   }
 
+  const campos = { nombre, email, telefono: telefono || '', interes, mensaje };
+  const invalido = Object.entries(campos).some(
+    ([campo, valor]) => typeof valor !== 'string' || valor.length > MAX_LARGO[campo]
+  );
+  if (invalido) {
+    return res.status(400).json({
+      success: false,
+      message: 'Algún campo del formulario no es válido o es demasiado largo.',
+    });
+  }
+
   // Validar formato de email
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email)) {
@@ -143,6 +181,10 @@ app.post('/api/contact', async (req, res) => {
       message: 'Por favor ingresa un email válido.',
     });
   }
+
+  // Versiones escapadas para el HTML; el asunto va en una sola línea.
+  const h = Object.fromEntries(Object.entries(campos).map(([k, v]) => [k, escapeHtml(v)]));
+  const interesAsunto = interes.replace(/[\r\n]+/g, ' ');
 
   try {
     // Preparar el contenido del email
@@ -154,7 +196,7 @@ app.post('/api/contact', async (req, res) => {
       ReplyToAddresses: [email], // Permite responder directamente al cliente
       Message: {
         Subject: {
-          Data: `Nuevo contacto desde geodesik.cl - ${interes}`,
+          Data: `Nuevo contacto desde geodesik.cl - ${interesAsunto}`,
           Charset: 'UTF-8',
         },
         Body: {
@@ -181,25 +223,25 @@ app.post('/api/contact', async (req, res) => {
                     <div class="content">
                       <div class="field">
                         <div class="label">👤 Nombre:</div>
-                        <div class="value">${nombre}</div>
+                        <div class="value">${h.nombre}</div>
                       </div>
                       <div class="field">
                         <div class="label">📧 Email:</div>
-                        <div class="value"><a href="mailto:${email}">${email}</a></div>
+                        <div class="value"><a href="mailto:${h.email}">${h.email}</a></div>
                       </div>
                       ${telefono ? `
                       <div class="field">
                         <div class="label">📱 Teléfono:</div>
-                        <div class="value">${telefono}</div>
+                        <div class="value">${h.telefono}</div>
                       </div>
                       ` : ''}
                       <div class="field">
                         <div class="label">🎯 Producto de interés:</div>
-                        <div class="value">${interes}</div>
+                        <div class="value">${h.interes}</div>
                       </div>
                       <div class="field">
                         <div class="label">💬 Mensaje:</div>
-                        <div class="value">${mensaje}</div>
+                        <div class="value">${h.mensaje}</div>
                       </div>
                       <hr style="margin: 20px 0; border: none; border-top: 1px solid #ddd;">
                       <p style="color: #666; font-size: 12px; margin: 0;">
@@ -256,6 +298,7 @@ app.use((req, res) => {
   res.status(404).json({ success: false, message: 'Endpoint no encontrado' });
 });
 
-app.listen(PORT, () => {
+// Solo local: el público entra por nginx, nunca directo al puerto.
+app.listen(PORT, '127.0.0.1', () => {
   console.log(`🚀 Servidor backend corriendo en puerto ${PORT}`);
 });

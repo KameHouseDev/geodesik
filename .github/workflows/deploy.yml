@@ -11,13 +11,13 @@ jobs:
     steps:
       # 1. Checkout the repository
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       # 2. Set up Node.js
       - name: Set up Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '24'
 
       # 3. Install dependencies
       - name: Install frontend dependencies
@@ -38,47 +38,52 @@ jobs:
       - name: Deploy to Lightsail
         env:
           SSH_PRIVATE_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          # Llaves públicas del servidor ("algoritmo llave", una por línea), sacadas de la API
+          # de Lightsail. Así el deploy se niega a conectarse si otro equipo se hace pasar por él.
+          LIGHTSAIL_HOST_KEYS: ${{ secrets.LIGHTSAIL_HOST_KEYS }}
           LIGHTSAIL_IP: ${{ secrets.LIGHTSAIL_IP }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           SES_FROM_EMAIL: ${{ secrets.SES_FROM_EMAIL }}
           SES_TO_EMAIL: ${{ secrets.SES_TO_EMAIL }}
-          VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
           RECAPTCHA_SECRET_KEY: ${{ secrets.RECAPTCHA_SECRET_KEY }}
         run: |
+          umask 077
           echo "$SSH_PRIVATE_KEY" > private_key.pem
-          chmod 600 private_key.pem
-          
-          # Deploy Frontend
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem admin@$LIGHTSAIL_IP "sudo mkdir -p /var/www/html && sudo chown -R admin:admin /var/www/html && sudo rm -rf /var/www/html/*"
-          scp -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem -r dist/* admin@$LIGHTSAIL_IP:/var/www/html/
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem admin@$LIGHTSAIL_IP "sudo chown -R www-data:www-data /var/www/html && sudo chmod -R 755 /var/www/html"
-          
-          # Deploy Backend (package without local node_modules)
-          cd backend
-          tar --exclude='./node_modules' --exclude='./.git' -czf ../backend.tar.gz .
-          cd ..
+          echo "$LIGHTSAIL_HOST_KEYS" | sed "s|^|$LIGHTSAIL_IP |" > known_hosts
+          SSH_OPTS="-o StrictHostKeyChecking=yes -o UserKnownHostsFile=known_hosts -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem"
+          SERVER="admin@$LIGHTSAIL_IP"
 
-          scp -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem backend.tar.gz admin@$LIGHTSAIL_IP:/tmp/backend.tar.gz
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem admin@$LIGHTSAIL_IP "sudo rm -rf /var/www/backend && sudo mkdir -p /var/www/backend && sudo chown -R admin:admin /var/www/backend"
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem admin@$LIGHTSAIL_IP "tar -xzf /tmp/backend.tar.gz -C /var/www/backend && rm -f /tmp/backend.tar.gz"
+          # Deploy Frontend
+          ssh $SSH_OPTS $SERVER "sudo mkdir -p /var/www/html && sudo chown -R admin:admin /var/www/html && sudo rm -rf /var/www/html/*"
+          scp $SSH_OPTS -r dist/* $SERVER:/var/www/html/
+          ssh $SSH_OPTS $SERVER "sudo chown -R www-data:www-data /var/www/html && sudo chmod -R 755 /var/www/html"
+
+          # Deploy Backend (package without local node_modules)
+          tar -C backend --exclude='./node_modules' --exclude='./.git' --exclude='./.env' -czf backend.tar.gz .
+          scp $SSH_OPTS backend.tar.gz $SERVER:/tmp/backend.tar.gz
+          ssh $SSH_OPTS $SERVER "sudo rm -rf /var/www/backend && sudo mkdir -p /var/www/backend && sudo chown -R admin:admin /var/www/backend"
+          ssh $SSH_OPTS $SERVER "tar -xzf /tmp/backend.tar.gz -C /var/www/backend && rm -f /tmp/backend.tar.gz"
           rm -f backend.tar.gz
 
-          # Create .env file for backend
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem admin@$LIGHTSAIL_IP "echo 'PORT=3001' > /var/www/backend/.env"
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem admin@$LIGHTSAIL_IP "echo 'AWS_REGION=us-east-1' >> /var/www/backend/.env"
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem admin@$LIGHTSAIL_IP "echo 'AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}' >> /var/www/backend/.env"
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem admin@$LIGHTSAIL_IP "echo 'AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}' >> /var/www/backend/.env"
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem admin@$LIGHTSAIL_IP "echo 'SES_FROM_EMAIL=${SES_FROM_EMAIL}' >> /var/www/backend/.env"
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem admin@$LIGHTSAIL_IP "echo 'SES_TO_EMAIL=${SES_TO_EMAIL}' >> /var/www/backend/.env"
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem admin@$LIGHTSAIL_IP "echo 'RECAPTCHA_SECRET_KEY=${RECAPTCHA_SECRET_KEY}' >> /var/www/backend/.env"
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem admin@$LIGHTSAIL_IP "echo 'CORS_ORIGIN=https://geodesik.cl' >> /var/www/backend/.env"
+          # .env del backend: viaja por la entrada estándar (los secretos no quedan en la
+          # línea de comandos del servidor) y se crea legible solo para admin.
+          {
+            echo "PORT=3001"
+            echo "AWS_REGION=us-east-1"
+            echo "AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}"
+            echo "AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
+            echo "SES_FROM_EMAIL=${SES_FROM_EMAIL}"
+            echo "SES_TO_EMAIL=${SES_TO_EMAIL}"
+            echo "RECAPTCHA_SECRET_KEY=${RECAPTCHA_SECRET_KEY}"
+            echo "CORS_ORIGIN=https://geodesik.cl"
+          } | ssh $SSH_OPTS $SERVER "umask 077 && cat > /var/www/backend/.env"
 
           # Install backend dependencies on the server
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i private_key.pem admin@$LIGHTSAIL_IP "cd /var/www/backend && npm install --production"
+          ssh $SSH_OPTS $SERVER "cd /var/www/backend && npm install --production"
 
           # Install PM2 if not installed and start/restart backend
-          ssh -o StrictHostKeyChecking=no -i private_key.pem admin@$LIGHTSAIL_IP "
+          ssh $SSH_OPTS $SERVER "
             sudo npm install -g pm2 || true &&
             cd /var/www/backend &&
             pm2 delete geodesik-backend || true &&
@@ -87,12 +92,14 @@ jobs:
             sudo pm2 startup systemd -u admin --hp /home/admin || true &&
             pm2 list
           "
-          
+
           # Restart nginx
-          ssh -o StrictHostKeyChecking=no -i private_key.pem admin@$LIGHTSAIL_IP "
+          ssh $SSH_OPTS $SERVER "
             sudo fuser -k 80/tcp || true &&
             sudo pkill -9 nginx || true &&
             sudo rm -f /var/run/nginx.pid || true &&
             sudo systemctl start nginx &&
             sudo systemctl status nginx
           "
+
+          rm -f private_key.pem known_hosts
